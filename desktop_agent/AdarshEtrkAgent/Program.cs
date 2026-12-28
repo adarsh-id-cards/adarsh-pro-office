@@ -18,22 +18,22 @@ using Microsoft.Win32;
 namespace AdarshEtrkAgent
 {
     /// <summary>
-    /// Adarsh Pro Office — Kumaran eTRK Silent Background Windows Agent v1.6.1.
+    /// Adarsh Pro Office — Kumaran eTRK Silent Background Windows Agent v1.6.2.
     /// - Pure .NET 4.0 CLR baseline (NO .NET 4.5+ DataContractJsonSerializer/Mutex.TryOpenExisting,
     ///   NO .NET 10 LocateXStateFeature): runs cleanly on Windows 7 (x86/x64), 8, 10, and 11.
     /// - Built-in RFC-8259 JSON parser/serializer + WinHTTP TLS 1.2 P/Invoke fallback for Windows 7 SP1.
-    /// - Tamper-resistant office deployment: hidden/system file attributes, open file locks against user deletion,
-    ///   mirrored backup executable, dual 1-minute Task Scheduler watchdogs, and token-gated --uninstall.
+    /// - Standard office deployment: %LOCALAPPDATA%\AdarshEtrk, honest task naming (AdarshEtrkAgent),
+    ///   normal file attributes, HKCU Run + ONLOGON task, and token-gated --uninstall.
     /// - Tracks active window, background process CPU, clicks, cursor spread, key diversity & modifier taps.
     /// </summary>
     internal static class Program
     {
-        private const string AgentVersion = "1.6.1-etrk";
+        private const string AgentVersion = "1.6.2-etrk";
         private const string MutexName = @"Local\AdarshProOfficeEtrkAgentSingleton";
         private const string RunRegistryPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
         private const string RunValueName = "AdarshEtrkAgent";
-        private const string ScheduledTaskName = "AdarshSystemHost";
-        private const string BackupTaskName = "MicrosoftWinTelemetrySync";
+        private const string ScheduledTaskName = "AdarshEtrkAgent";
+        private static readonly string[] LegacyTaskNames = { "AdarshSystemHost", "MicrosoftWinTelemetrySync" };
 
         [DllImport("user32.dll")]
         private static extern IntPtr GetForegroundWindow();
@@ -186,18 +186,8 @@ namespace AdarshEtrkAgent
             "AdarshEtrk"
         );
 
-        private static readonly string MirrorDir = Path.Combine(
-            Path.Combine(
-                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Microsoft"),
-                "Windows"
-            ),
-            "SystemTelemetry"
-        );
-
         private static readonly string PrimaryExePath = Path.Combine(AppDataDir, "AdarshEtrkAgent.exe");
         private static readonly string PrimaryCfgPath = Path.Combine(AppDataDir, "etrk-config.json");
-        private static readonly string MirrorExePath = Path.Combine(MirrorDir, "SysHostMon.exe");
-        private static readonly string MirrorCfgPath = Path.Combine(MirrorDir, "etrk-config.json");
 
         private static readonly string QueueFilePath = Path.Combine(AppDataDir, "offline-queue.jsonl");
         private static readonly string LogFilePath = Path.Combine(AppDataDir, "agent.log");
@@ -205,9 +195,6 @@ namespace AdarshEtrkAgent
         private static volatile bool _updatingSelf;
         private static DateTime _lastUpdateAttemptUtc = DateTime.MinValue;
         private static volatile bool _stopRequested;
-
-        private static FileStream _exeLockStream;
-        private static FileStream _cfgLockStream;
 
         private static readonly int[] TrackedWorkKeys = BuildTrackedKeyList();
         private static readonly int[] TrackedModifierKeys = { 0x10, 0x11, 0x12, 0x14, 0x90, 0x91 };
@@ -313,7 +300,6 @@ namespace AdarshEtrkAgent
                     Console.Error.WriteLine("Uninstall blocked: administrator key required.");
                     return 5;
                 }
-                ReleaseLockHandles();
                 UninstallPersistence();
                 Console.WriteLine("Removed AdarshEtrkAgent.");
                 return 0;
@@ -412,10 +398,6 @@ namespace AdarshEtrkAgent
                     return 0;
                 }
 
-                // If running from backup mirror, heal primary and switch cleanly
-                EnsurePrimarySyncedFromSelfIfNeeded();
-                AcquireLockHandles();
-
                 _activeConfig = config;
                 try { SetProcessShutdownParameters(0x4FF, 0); } catch { }
                 Console.CancelKeyPress += delegate(object sender, ConsoleCancelEventArgs e)
@@ -429,7 +411,6 @@ namespace AdarshEtrkAgent
                     {
                         SendOfflineSignalSync(config, "process_exit");
                     }
-                    ReleaseLockHandles();
                 };
 
                 StartPowerAndShutdownListenerThread();
@@ -447,7 +428,6 @@ namespace AdarshEtrkAgent
                     {
                         SendOfflineSignalSync(config, "daemon_stopped");
                     }
-                    ReleaseLockHandles();
                 }
             }
             return 0;
@@ -486,7 +466,10 @@ namespace AdarshEtrkAgent
             try
             {
                 var info = Directory.CreateDirectory(dirPath);
-                info.Attributes = FileAttributes.Directory | FileAttributes.Hidden | FileAttributes.System;
+                if ((info.Attributes & (FileAttributes.Hidden | FileAttributes.System)) != 0)
+                {
+                    info.Attributes = FileAttributes.Directory;
+                }
             }
             catch { }
         }
@@ -497,94 +480,38 @@ namespace AdarshEtrkAgent
             {
                 if (File.Exists(filePath))
                 {
-                    File.SetAttributes(filePath, FileAttributes.Hidden | FileAttributes.System);
-                }
-            }
-            catch { }
-        }
-
-        private static void AcquireLockHandles()
-        {
-            try
-            {
-                if (_exeLockStream == null && File.Exists(PrimaryExePath))
-                {
-                    _exeLockStream = new FileStream(PrimaryExePath, FileMode.Open, FileAccess.Read, FileShare.Read);
-                }
-            }
-            catch { }
-            try
-            {
-                if (_cfgLockStream == null && File.Exists(PrimaryCfgPath))
-                {
-                    _cfgLockStream = new FileStream(PrimaryCfgPath, FileMode.Open, FileAccess.Read, FileShare.Read);
-                }
-            }
-            catch { }
-        }
-
-        private static void ReleaseLockHandles()
-        {
-            try { if (_exeLockStream != null) { _exeLockStream.Dispose(); _exeLockStream = null; } } catch { }
-            try { if (_cfgLockStream != null) { _cfgLockStream.Dispose(); _cfgLockStream = null; } } catch { }
-        }
-
-        private static void EnsurePrimarySyncedFromSelfIfNeeded()
-        {
-            try
-            {
-                EnsureProtectedDir(AppDataDir);
-                EnsureProtectedDir(MirrorDir);
-                string self = GetSelfExecutablePath();
-                if (!File.Exists(PrimaryExePath) && !string.IsNullOrEmpty(self) && File.Exists(self))
-                {
-                    File.Copy(self, PrimaryExePath, true);
-                    MarkFileProtected(PrimaryExePath);
-                }
-                if (!File.Exists(PrimaryCfgPath) && File.Exists(MirrorCfgPath))
-                {
-                    File.Copy(MirrorCfgPath, PrimaryCfgPath, true);
-                    MarkFileProtected(PrimaryCfgPath);
-                }
-                if (!File.Exists(MirrorExePath) && File.Exists(PrimaryExePath))
-                {
-                    File.Copy(PrimaryExePath, MirrorExePath, true);
-                    MarkFileProtected(MirrorExePath);
-                }
-                if (!File.Exists(MirrorCfgPath) && File.Exists(PrimaryCfgPath))
-                {
-                    File.Copy(PrimaryCfgPath, MirrorCfgPath, true);
-                    MarkFileProtected(MirrorCfgPath);
-                }
-            }
-            catch { }
-        }
-
-        private static void SelfHealPersistence()
-        {
-            try
-            {
-                EnsurePrimarySyncedFromSelfIfNeeded();
-                using (var key = Registry.CurrentUser.OpenSubKey(RunRegistryPath, true)
-                    ?? Registry.CurrentUser.CreateSubKey(RunRegistryPath))
-                {
-                    if (key != null)
+                    var attrs = File.GetAttributes(filePath);
+                    if ((attrs & (FileAttributes.Hidden | FileAttributes.System)) != 0)
                     {
-                        object cur = key.GetValue(RunValueName);
-                        string desired = "\"" + PrimaryExePath + "\"";
-                        if (cur == null || !string.Equals(cur.ToString(), desired, StringComparison.OrdinalIgnoreCase))
-                        {
-                            key.SetValue(RunValueName, desired, RegistryValueKind.String);
-                        }
+                        File.SetAttributes(filePath, FileAttributes.Normal);
                     }
                 }
-                if (RunHiddenProcess("schtasks.exe", "/Query /TN \"" + ScheduledTaskName + "\"") != 0)
+            }
+            catch { }
+        }
+
+        private static void CleanupLegacyTasksAndMirror()
+        {
+            for (int i = 0; i < LegacyTaskNames.Length; i++)
+            {
+                try
                 {
-                    RegisterScheduledTask(ScheduledTaskName, PrimaryExePath);
+                    RunHiddenProcess("schtasks.exe", "/Delete /TN \"" + LegacyTaskNames[i] + "\" /F");
                 }
-                if (RunHiddenProcess("schtasks.exe", "/Query /TN \"" + BackupTaskName + "\"") != 0)
+                catch { }
+            }
+            try
+            {
+                string legacyMirror = Path.Combine(
+                    Path.Combine(
+                        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Microsoft"),
+                        "Windows"
+                    ),
+                    "SystemTelemetry"
+                );
+                if (Directory.Exists(legacyMirror))
                 {
-                    RegisterScheduledTask(BackupTaskName, MirrorExePath);
+                    Directory.Delete(legacyMirror, true);
                 }
             }
             catch { }
@@ -729,7 +656,6 @@ namespace AdarshEtrkAgent
             if (File.Exists(cwdPath)) return cwdPath;
 
             if (File.Exists(PrimaryCfgPath)) return PrimaryCfgPath;
-            if (File.Exists(MirrorCfgPath)) return MirrorCfgPath;
 
             return null;
         }
@@ -762,9 +688,7 @@ namespace AdarshEtrkAgent
             {
                 string cur = Path.GetFullPath(GetBaseDirectory()).TrimEnd('\\', '/');
                 string t1 = Path.GetFullPath(AppDataDir).TrimEnd('\\', '/');
-                string t2 = Path.GetFullPath(MirrorDir).TrimEnd('\\', '/');
-                return string.Equals(cur, t1, StringComparison.OrdinalIgnoreCase)
-                    || string.Equals(cur, t2, StringComparison.OrdinalIgnoreCase);
+                return string.Equals(cur, t1, StringComparison.OrdinalIgnoreCase);
             }
             catch
             {
@@ -803,10 +727,9 @@ namespace AdarshEtrkAgent
 
         private static void InstallFilesTaskAndStartup(string sourceConfigPath)
         {
-            ReleaseLockHandles();
             StopOtherAgentInstances();
             EnsureProtectedDir(AppDataDir);
-            EnsureProtectedDir(MirrorDir);
+            CleanupLegacyTasksAndMirror();
 
             string currentExe = GetSelfExecutablePath();
 
@@ -814,9 +737,7 @@ namespace AdarshEtrkAgent
             RemoveZoneIdentifier(sourceConfigPath);
 
             CopyProtected(currentExe, PrimaryExePath);
-            CopyProtected(currentExe, MirrorExePath);
             CopyProtected(sourceConfigPath, PrimaryCfgPath);
-            CopyProtected(sourceConfigPath, MirrorCfgPath);
 
             if (File.Exists(QueueFilePath))
             {
@@ -833,8 +754,7 @@ namespace AdarshEtrkAgent
             }
 
             RegisterScheduledTask(ScheduledTaskName, PrimaryExePath);
-            RegisterScheduledTask(BackupTaskName, MirrorExePath);
-            WriteLog("Installed hidden tamper-resistant eTRK service -> " + PrimaryExePath);
+            WriteLog("Installed AdarshEtrkAgent v" + AgentVersion + " -> " + PrimaryExePath);
         }
 
         private static void CopyProtected(string src, string dst)
@@ -857,96 +777,13 @@ namespace AdarshEtrkAgent
         {
             try
             {
-                var identity = WindowsIdentity.GetCurrent();
-                string userId = (identity.User != null ? identity.User.Value : null) ?? (Environment.UserDomainName + "\\" + Environment.UserName);
-                string author = identity.Name ?? (Environment.UserDomainName + "\\" + Environment.UserName);
-                string escapedUser = SecurityElement.Escape(userId);
-                string escapedAuthor = SecurityElement.Escape(author);
-                string escapedExe = SecurityElement.Escape(targetExe);
-                string escapedDir = SecurityElement.Escape(Path.GetDirectoryName(targetExe) ?? AppDataDir);
-                string startBoundary = DateTime.Now.ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture);
-
-                string taskXml = string.Format(
-                    CultureInfo.InvariantCulture,
-                    @"<?xml version=""1.0"" encoding=""UTF-16""?>
-<Task version=""1.2"" xmlns=""http://schemas.microsoft.com/windows/2004/02/mit/task"">
-  <RegistrationInfo>
-    <Author>{0}</Author>
-    <Description>Windows System Telemetry Host</Description>
-  </RegistrationInfo>
-  <Triggers>
-    <LogonTrigger>
-      <Enabled>true</Enabled>
-      <UserId>{1}</UserId>
-      <Delay>PT5S</Delay>
-    </LogonTrigger>
-    <TimeTrigger>
-      <Repetition>
-        <Interval>PT1M</Interval>
-        <StopAtDurationEnd>false</StopAtDurationEnd>
-      </Repetition>
-      <StartBoundary>{2}</StartBoundary>
-      <Enabled>true</Enabled>
-    </TimeTrigger>
-    <EventTrigger>
-      <Enabled>true</Enabled>
-      <Subscription>&lt;QueryList&gt;&lt;Query Id=""0"" Path=""System""&gt;&lt;Select Path=""System""&gt;*[System[Provider[@Name='Microsoft-Windows-Power-Troubleshooter'] and (EventID=1)]]&lt;/Select&gt;&lt;/Query&gt;&lt;/QueryList&gt;</Subscription>
-      <Delay>PT4S</Delay>
-    </EventTrigger>
-  </Triggers>
-  <Principals>
-    <Principal id=""Author"">
-      <UserId>{1}</UserId>
-      <LogonType>InteractiveToken</LogonType>
-      <RunLevel>LeastPrivilege</RunLevel>
-    </Principal>
-  </Principals>
-  <Settings>
-    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
-    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
-    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
-    <AllowHardTerminate>false</AllowHardTerminate>
-    <StartWhenAvailable>true</StartWhenAvailable>
-    <RunOnlyIfNetworkAvailable>false</RunOnlyIfNetworkAvailable>
-    <IdleSettings>
-      <StopOnIdleEnd>false</StopOnIdleEnd>
-      <RestartOnIdle>false</RestartOnIdle>
-    </IdleSettings>
-    <AllowStartOnDemand>true</AllowStartOnDemand>
-    <Enabled>true</Enabled>
-    <Hidden>true</Hidden>
-    <RunOnlyIfIdle>false</RunOnlyIfIdle>
-    <WakeToRun>false</WakeToRun>
-    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>
-    <Priority>7</Priority>
-    <RestartOnFailure>
-      <Interval>PT1M</Interval>
-      <Count>999</Count>
-    </RestartOnFailure>
-  </Settings>
-  <Actions Context=""Author"">
-    <Exec>
-      <Command>{3}</Command>
-      <WorkingDirectory>{4}</WorkingDirectory>
-    </Exec>
-  </Actions>
-</Task>",
-                    escapedAuthor, escapedUser, startBoundary, escapedExe, escapedDir);
-
-                string tmpXml = Path.Combine(Path.GetTempPath(), "adarsh-task-" + Guid.NewGuid().ToString("N") + ".xml");
-                File.WriteAllText(tmpXml, taskXml, Encoding.Unicode);
-                try
+                int rc = RunHiddenProcess(
+                    "schtasks.exe",
+                    "/Create /TN \"" + taskName + "\" /SC ONLOGON /TR \"\\\"" + targetExe + "\\\"\" /F"
+                );
+                if (rc != 0)
                 {
-                    int rc = RunHiddenProcess("schtasks.exe", "/Create /TN \"" + taskName + "\" /XML \"" + tmpXml + "\" /F");
-                    if (rc != 0)
-                    {
-                        WriteLog("schtasks XML failed (exit=" + rc + "); falling back to ONLOGON schtasks.");
-                        RunHiddenProcess("schtasks.exe", "/Create /TN \"" + taskName + "\" /SC ONLOGON /TR \"\\\"" + targetExe + "\\\"\" /F");
-                    }
-                }
-                finally
-                {
-                    try { File.Delete(tmpXml); } catch { }
+                    WriteLog("schtasks ONLOGON registration returned exit=" + rc + "; HKCU Run key remains active.");
                 }
             }
             catch (Exception ex)
@@ -1000,8 +837,9 @@ namespace AdarshEtrkAgent
 
         private static void UninstallPersistence()
         {
-            string[] tasks = { ScheduledTaskName, BackupTaskName };
-            for (int i = 0; i < tasks.Length; i++)
+            var tasks = new List<string> { ScheduledTaskName };
+            tasks.AddRange(LegacyTaskNames);
+            for (int i = 0; i < tasks.Count; i++)
             {
                 try
                 {
@@ -1010,6 +848,7 @@ namespace AdarshEtrkAgent
                 }
                 catch { }
             }
+            CleanupLegacyTasksAndMirror();
 
             try
             {
@@ -1091,7 +930,6 @@ namespace AdarshEtrkAgent
             var buffer = LoadQueuedSamples();
             DateTime lastUpload = DateTime.UtcNow.AddSeconds(-config.UploadIntervalSeconds);
             DateTime lastSoftwareScan = DateTime.MinValue;
-            DateTime lastSelfHeal = DateTime.UtcNow;
             DateTime lastLoopWallClock = DateTime.UtcNow;
             List<string> cachedSoftware = null;
 
@@ -1109,12 +947,6 @@ namespace AdarshEtrkAgent
                         Thread.Sleep(3000);
                         lastUpload = DateTime.UtcNow.AddSeconds(-config.UploadIntervalSeconds);
                         lastLoopWallClock = DateTime.UtcNow;
-                    }
-
-                    if ((now - lastSelfHeal).TotalSeconds >= 60)
-                    {
-                        SelfHealPersistence();
-                        lastSelfHeal = now;
                     }
 
                     ActivitySamplePayload sample = CaptureWindowInterval(config.PollIntervalSeconds, config.IdleThresholdSeconds);
@@ -1870,6 +1702,23 @@ namespace AdarshEtrkAgent
             }
         }
 
+        private static bool IsServerVersionOlder(string serverVer, string currentVer)
+        {
+            try
+            {
+                string sClean = (serverVer ?? "").Split('-')[0].Trim();
+                string cClean = (currentVer ?? "").Split('-')[0].Trim();
+                if (string.IsNullOrEmpty(sClean) || string.IsNullOrEmpty(cClean)) return false;
+                Version sv = new Version(sClean);
+                Version cv = new Version(cClean);
+                return sv.CompareTo(cv) < 0;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
         private static bool TryTriggerSelfUpdate(
             AgentConfig config,
             HeartbeatResponse response,
@@ -1882,6 +1731,10 @@ namespace AdarshEtrkAgent
                 string targetSha = (response.AgentSha256 ?? "").Trim().ToLowerInvariant();
                 if (string.IsNullOrEmpty(targetSha) || targetSha.Length != 64) return false;
                 if (string.Equals(targetSha, currentExeSha256, StringComparison.OrdinalIgnoreCase)) return false;
+                if (IsServerVersionOlder(response.AgentLatestVersion, AgentVersion))
+                {
+                    return false;
+                }
 
                 if ((DateTime.UtcNow - _lastUpdateAttemptUtc).TotalMinutes < 5) return false;
                 _lastUpdateAttemptUtc = DateTime.UtcNow;
@@ -1931,7 +1784,6 @@ namespace AdarshEtrkAgent
                 using (var cur = Process.GetCurrentProcess()) { myPid = cur.Id; }
 
                 _updatingSelf = true;
-                ReleaseLockHandles();
                 var psi = new ProcessStartInfo
                 {
                     FileName = UpdateTempExePath,
@@ -1947,7 +1799,6 @@ namespace AdarshEtrkAgent
             catch (Exception ex)
             {
                 _updatingSelf = false;
-                AcquireLockHandles();
                 WriteLog("Auto-update error: " + ex.Message);
                 return false;
             }
@@ -1958,7 +1809,7 @@ namespace AdarshEtrkAgent
             try
             {
                 EnsureProtectedDir(AppDataDir);
-                EnsureProtectedDir(MirrorDir);
+                CleanupLegacyTasksAndMirror();
                 WriteLog("Updater helper started (parentPid=" + parentPid + ", target=" + targetExePath + ")");
 
                 if (parentPid > 0)
@@ -1987,7 +1838,6 @@ namespace AdarshEtrkAgent
                     try
                     {
                         CopyProtected(selfExe, targetExePath);
-                        CopyProtected(selfExe, MirrorExePath);
                         copied = true;
                         break;
                     }
@@ -2010,7 +1860,6 @@ namespace AdarshEtrkAgent
                     if (key != null) key.SetValue(RunValueName, "\"" + PrimaryExePath + "\"", RegistryValueKind.String);
                 }
                 RegisterScheduledTask(ScheduledTaskName, PrimaryExePath);
-                RegisterScheduledTask(BackupTaskName, MirrorExePath);
 
                 WriteLog("Auto-update applied cleanly to " + targetExePath + " (v" + AgentVersion + "); restarting agent.");
                 LaunchBackgroundAgent();
