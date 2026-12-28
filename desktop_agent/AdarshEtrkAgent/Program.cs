@@ -15,10 +15,20 @@ using System.Text;
 using System.Threading;
 using Microsoft.Win32;
 
+[assembly: AssemblyTitle("Adarsh Pro Office eTRK Agent")]
+[assembly: AssemblyDescription("Employee Activity & Productivity Tracker for Adarsh Pro Office")]
+[assembly: AssemblyConfiguration("")]
+[assembly: AssemblyCompany("Adarsh ID Cards")]
+[assembly: AssemblyProduct("Adarsh Pro Office")]
+[assembly: AssemblyCopyright("Copyright (c) 2026 Adarsh ID Cards")]
+[assembly: AssemblyTrademark("")]
+[assembly: AssemblyVersion("1.6.3.0")]
+[assembly: AssemblyFileVersion("1.6.3.0")]
+
 namespace AdarshEtrkAgent
 {
     /// <summary>
-    /// Adarsh Pro Office — Kumaran eTRK Silent Background Windows Agent v1.6.2.
+    /// Adarsh Pro Office — Kumaran eTRK Silent Background Windows Agent v1.6.3.
     /// - Pure .NET 4.0 CLR baseline (NO .NET 4.5+ DataContractJsonSerializer/Mutex.TryOpenExisting,
     ///   NO .NET 10 LocateXStateFeature): runs cleanly on Windows 7 (x86/x64), 8, 10, and 11.
     /// - Built-in RFC-8259 JSON parser/serializer + WinHTTP TLS 1.2 P/Invoke fallback for Windows 7 SP1.
@@ -28,7 +38,7 @@ namespace AdarshEtrkAgent
     /// </summary>
     internal static class Program
     {
-        private const string AgentVersion = "1.6.2-etrk";
+        private const string AgentVersion = "1.6.3-etrk";
         private const string MutexName = @"Local\AdarshProOfficeEtrkAgentSingleton";
         private const string RunRegistryPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
         private const string RunValueName = "AdarshEtrkAgent";
@@ -720,11 +730,6 @@ namespace AdarshEtrkAgent
             }
         }
 
-        private static void RemoveZoneIdentifier(string filePath)
-        {
-            try { File.Delete(filePath + ":Zone.Identifier"); } catch { }
-        }
-
         private static void InstallFilesTaskAndStartup(string sourceConfigPath)
         {
             StopOtherAgentInstances();
@@ -732,9 +737,6 @@ namespace AdarshEtrkAgent
             CleanupLegacyTasksAndMirror();
 
             string currentExe = GetSelfExecutablePath();
-
-            RemoveZoneIdentifier(currentExe);
-            RemoveZoneIdentifier(sourceConfigPath);
 
             CopyProtected(currentExe, PrimaryExePath);
             CopyProtected(sourceConfigPath, PrimaryCfgPath);
@@ -769,7 +771,6 @@ namespace AdarshEtrkAgent
                 try { File.SetAttributes(dst, FileAttributes.Normal); } catch { }
             }
             File.Copy(src, dst, true);
-            RemoveZoneIdentifier(dst);
             MarkFileProtected(dst);
         }
 
@@ -1776,7 +1777,6 @@ namespace AdarshEtrkAgent
                     return false;
                 }
 
-                RemoveZoneIdentifier(UpdateTempExePath);
                 SaveQueuedSamples(buffer);
 
                 string currentExe = GetSelfExecutablePath();
