@@ -90,6 +90,7 @@ function createDefaultLanyardState(defaultSizeId: string | null = null): DraftSl
     category: "lanyard",
     quantityText: "",
     lanyard_size_option: defaultSizeId,
+    lanyard_name: "",
     lanyard_design_requirements: "",
     lanyard_printing_specs: "",
     hook_requirement: "not_required",
@@ -974,6 +975,23 @@ export function OrderCreateForm({
                       </option>
                     ))}
                   </Select>
+                </FormField>
+
+                <FormField id="lanyard-name" label="Name" className="sm:col-span-2">
+                  <Input
+                    id="lanyard-name"
+                    type="text"
+                    value={lanyardState.lanyard_name || ""}
+                    onChange={(e) =>
+                      setLanyardState((prev) => ({
+                        ...prev,
+                        lanyard_name: e.target.value,
+                      }))
+                    }
+                    placeholder="Text to be printed on lanyard"
+                    autoComplete="off"
+                    data-testid="lanyard-name-input"
+                  />
                 </FormField>
 
                 <FormField

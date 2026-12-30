@@ -404,6 +404,12 @@ class OrderItem(TimeStampedUUIDModel):
         related_name="lanyard_size_order_items",
         help_text="Configurable catalog lanyard size (e.g. 12 mm, 16 mm, 20 mm).",
     )
+    lanyard_name = models.CharField(
+        max_length=255,
+        blank=True,
+        default="",
+        help_text="Text or name printed on the lanyard.",
+    )
     lanyard_design_requirements = models.CharField(
         max_length=255,
         blank=True,
@@ -614,6 +620,7 @@ class OrderItem(TimeStampedUUIDModel):
             # Clear lanyard-specific hook fields on ID Card items
             self.hook_requirement = AccessoryRequirement.NOT_REQUIRED
             self.hook_option = None
+            self.lanyard_name = ""
 
         elif self.category == ItemCategory.LANYARD:
             if self.lanyard_size_option_id is None:

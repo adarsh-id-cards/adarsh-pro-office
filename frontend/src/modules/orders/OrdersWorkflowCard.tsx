@@ -631,7 +631,11 @@ export function OrdersWorkflowCard({
       if (order.order_number.toLowerCase().includes(query)) return true;
       if ((order.notes || "").toLowerCase().includes(query)) return true;
       if (showClientColumn && order.client_name.toLowerCase().includes(query)) return true;
-      return (order.items_summary || []).some((it) => it.item_name.toLowerCase().includes(query));
+      return (order.items_summary || []).some(
+        (it) =>
+          it.item_name.toLowerCase().includes(query) ||
+          (it.lanyard_name || "").toLowerCase().includes(query),
+      );
     });
 
     const clientLatestUndispatched = new Map<string, { date: string; createdAt: string }>();
@@ -1027,6 +1031,9 @@ export function OrdersWorkflowCard({
                       </span>
                     </button>
                   </TableHead>
+                  <TableHead className="min-w-[80px] max-w-[140px] px-1.5 text-left xl:px-2">
+                    Name
+                  </TableHead>
                   <TableHead className="w-[1%] min-w-[66px] max-w-[96px] whitespace-nowrap px-1 text-right xl:px-1.5 2xl:px-2">
                     <button
                       type="button"
@@ -1259,6 +1266,17 @@ export function OrdersWorkflowCard({
                               {item.item_name}
                             </span>
                           </div>
+                        </TableCell>
+
+                        <TableCell
+                          className={cn(
+                            "min-w-[80px] max-w-[140px] px-1.5 py-1.5 text-xs text-slate-800 whitespace-normal break-words xl:px-2",
+                            itemToneBg,
+                            itemCellDivider,
+                          )}
+                          title={isLanyard ? item.lanyard_name || undefined : undefined}
+                        >
+                          {isLanyard && item.lanyard_name ? item.lanyard_name : "—"}
                         </TableCell>
 
                         <TableCell

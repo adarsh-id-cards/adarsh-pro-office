@@ -147,6 +147,7 @@ class OrderItemReadSerializer(serializers.ModelSerializer):
             "card_type_custom_name",
             "lanyard_size_option",
             "lanyard_size_option_detail",
+            "lanyard_name",
             "lanyard_design_requirements",
             "lanyard_printing_specs",
             "holder_requirement",
@@ -262,6 +263,12 @@ class OrderItemSpecFieldsMixin(serializers.Serializer):
         required=False,
         allow_null=True,
         default=None,
+    )
+    lanyard_name = serializers.CharField(
+        max_length=255,
+        required=False,
+        allow_blank=True,
+        default="",
     )
     lanyard_design_requirements = serializers.CharField(
         max_length=255,
@@ -645,6 +652,7 @@ class OrderListSerializer(OrderStageFieldsMixin, serializers.ModelSerializer):
                     "lanyard_size_name": (
                         item.lanyard_size_option.name if item.lanyard_size_option else ""
                     ),
+                    "lanyard_name": item.lanyard_name or "",
                     "hook_name": item.hook_option.name if item.hook_option else "",
                     "holder_name": item.holder_option.name if item.holder_option else "",
                     "attachment_party": item.attachment_party,

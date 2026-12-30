@@ -130,6 +130,7 @@ def _create_order_item_from_data(
         hook_req = AccessoryRequirement.NOT_REQUIRED
         item_data["hook_option"] = None
         item_data["lanyard_size_option"] = None
+        item_data["lanyard_name"] = ""
         item_data["lanyard_design_requirements"] = ""
         item_data["lanyard_printing_specs"] = ""
         if not item_data.get("card_type_option") and item_data.get("card_type_custom_name"):
@@ -169,6 +170,7 @@ def _create_order_item_from_data(
         card_type_option=item_data.get("card_type_option"),
         card_type_custom_name=item_data.get("card_type_custom_name", ""),
         lanyard_size_option=item_data.get("lanyard_size_option"),
+        lanyard_name=(item_data.get("lanyard_name") or "").strip(),
         lanyard_design_requirements=item_data.get("lanyard_design_requirements", ""),
         lanyard_printing_specs=item_data.get("lanyard_printing_specs", ""),
         holder_requirement=holder_req,
@@ -472,6 +474,11 @@ def create_replacement_order(
                 else original_item.card_type_custom_name
             ),
             "lanyard_size_option": raw_item.get("lanyard_size_option", original_item.lanyard_size_option),
+            "lanyard_name": (
+                raw_item.get("lanyard_name")
+                if "lanyard_name" in raw_item
+                else original_item.lanyard_name
+            ),
             "lanyard_design_requirements": (
                 raw_item.get("lanyard_design_requirements")
                 if "lanyard_design_requirements" in raw_item
@@ -1450,6 +1457,8 @@ def update_order_with_items(
             else:
                 if "lanyard_size_option" in item_data:
                     target.lanyard_size_option = item_data["lanyard_size_option"]
+                if "lanyard_name" in item_data:
+                    target.lanyard_name = (item_data["lanyard_name"] or "").strip()
                 if "lanyard_design_requirements" in item_data:
                     target.lanyard_design_requirements = item_data["lanyard_design_requirements"]
                 if "lanyard_printing_specs" in item_data:

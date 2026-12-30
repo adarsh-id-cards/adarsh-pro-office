@@ -61,6 +61,7 @@ interface CategoryItemDraft {
   cardTypeOption: string;
   cardTypeCustomName: string;
   lanyardSizeOption: string;
+  lanyardName: string;
   holderValue: string;
   hookValue: string;
   attachmentParty: AttachmentParty;
@@ -122,6 +123,7 @@ function createDraftFromOrder(order: OrderDetailRecord): OrderEditDraft {
           cardTypeOption: idCardItem.card_type_option || (idCardItem.card_type_custom_name ? "__custom__" : ""),
           cardTypeCustomName: idCardItem.card_type_custom_name || "",
           lanyardSizeOption: "",
+          lanyardName: "",
           holderValue: encodeOptionRequirement(idCardItem.holder_requirement, idCardItem.holder_option),
           hookValue: HOLDER_NONE,
           attachmentParty: "not_applicable",
@@ -136,6 +138,7 @@ function createDraftFromOrder(order: OrderDetailRecord): OrderEditDraft {
           cardTypeOption: "",
           cardTypeCustomName: "",
           lanyardSizeOption: "",
+          lanyardName: "",
           holderValue: HOLDER_NONE,
           hookValue: HOLDER_NONE,
           attachmentParty: "not_applicable",
@@ -151,6 +154,7 @@ function createDraftFromOrder(order: OrderDetailRecord): OrderEditDraft {
           cardTypeOption: "",
           cardTypeCustomName: "",
           lanyardSizeOption: lanyardItem.lanyard_size_option || "",
+          lanyardName: lanyardItem.lanyard_name || "",
           holderValue: encodeOptionRequirement(lanyardItem.holder_requirement, lanyardItem.holder_option),
           hookValue: encodeOptionRequirement(lanyardItem.hook_requirement, lanyardItem.hook_option),
           attachmentParty: lanyardItem.attachment_party || "completed_by_adarsh",
@@ -165,6 +169,7 @@ function createDraftFromOrder(order: OrderDetailRecord): OrderEditDraft {
           cardTypeOption: "",
           cardTypeCustomName: "",
           lanyardSizeOption: "",
+          lanyardName: "",
           holderValue: HOLDER_NONE,
           hookValue: HOLDER_NONE,
           attachmentParty: "completed_by_adarsh",
@@ -903,6 +908,7 @@ export function OrderDetailDrawer({
         item_name: lanyardItem?.item_name || "Lanyards",
         ordered_quantity: parsedLanyardQty,
         lanyard_size_option: draft.lanyard.lanyardSizeOption || null,
+        lanyard_name: draft.lanyard.lanyardName.trim(),
         hook_requirement: hook.requirement,
         hook_option: hook.optionId,
         holder_requirement: holder.requirement,
@@ -1500,6 +1506,33 @@ export function OrderDetailDrawer({
                       ) : null}
                     </Select>
                     {renderInlineAddBox("lanyard", "lanyard_size")}
+                  </div>
+
+                  <div className="space-y-1 sm:col-span-2">
+                    <label htmlFor="detail-lanyard-name" className="block text-[11px] font-semibold text-slate-600">
+                      Name
+                    </label>
+                    <Input
+                      id="detail-lanyard-name"
+                      type="text"
+                      value={draft.lanyard.lanyardName}
+                      disabled={!canEditAll}
+                      onChange={(e) => {
+                        setSaveSuccessMessage(null);
+                        setDraft((prev) =>
+                          prev
+                            ? {
+                                ...prev,
+                                lanyard: { ...prev.lanyard, lanyardName: e.target.value },
+                              }
+                            : prev,
+                        );
+                      }}
+                      placeholder="Text to be printed on lanyard"
+                      autoComplete="off"
+                      data-testid="detail-lanyard-name"
+                      className="h-8 text-xs"
+                    />
                   </div>
 
                   <div className="space-y-1">

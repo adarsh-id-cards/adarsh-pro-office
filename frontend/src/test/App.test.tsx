@@ -372,6 +372,7 @@ describe("Pro Office Application Shell & Phase 3-4 Placeholders", () => {
           card_type_custom_name: "",
           lanyard_size_option: null,
           lanyard_size_option_detail: null,
+          lanyard_name: "",
           lanyard_design_requirements: "",
           lanyard_printing_specs: "",
           holder_requirement: "required",

@@ -131,6 +131,7 @@ export interface OrderItemRecord {
   card_type_custom_name: string;
   lanyard_size_option: string | null;
   lanyard_size_option_detail: CatalogOption | null;
+  lanyard_name: string;
   lanyard_design_requirements: string;
   lanyard_printing_specs: string;
   holder_requirement: AccessoryRequirement;
@@ -214,6 +215,7 @@ export interface OrderListSummaryItem {
   allocated_from_surplus_quantity?: number;
   available_surplus_quantity?: number;
   lanyard_size_name?: string;
+  lanyard_name?: string;
   hook_name?: string;
   holder_name?: string;
   attachment_party?: string;
@@ -327,6 +329,7 @@ export interface CreateOrderItemInput {
   card_type_option?: string | null;
   card_type_custom_name?: string;
   lanyard_size_option?: string | null;
+  lanyard_name?: string;
   lanyard_design_requirements?: string;
   lanyard_printing_specs?: string;
   holder_requirement?: AccessoryRequirement;
