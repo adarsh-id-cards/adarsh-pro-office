@@ -21,6 +21,11 @@ export default {
       full: "9999px",
     },
     extend: {
+      fontSize: {
+        xs: ["12.5px", { lineHeight: "1.35" }],
+        sm: ["14px", { lineHeight: "1.4" }],
+        base: ["15px", { lineHeight: "1.45" }],
+      },
       fontFamily: {
         sans: [
           '"Saira Semi Condensed"',
