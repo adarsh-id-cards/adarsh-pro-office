@@ -274,8 +274,8 @@ export function ItemsPage(): React.ReactElement {
       data-testid="items-page"
     >
       <Card className="flex flex-col overflow-hidden lg:min-h-0 lg:flex-1">
-        <CardHeader className="shrink-0 space-y-2.5 bg-slate-50/40 px-3.5 py-2.5">
-          <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
+        <CardHeader className="shrink-0 bg-slate-50/40 px-3.5 py-2.5">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div className="w-full sm:w-72 lg:w-80">
               <SearchInput
                 value={search}
@@ -286,8 +286,24 @@ export function ItemsPage(): React.ReactElement {
               />
             </div>
 
-            {canManageItems ? (
-              <div className="flex shrink-0 items-center gap-2">
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
+              <div className="w-48">
+                <Select
+                  value={categoryFilter}
+                  onChange={(e) => setCategoryFilter(e.target.value as CategoryFilter)}
+                  aria-label="Filter by category"
+                  data-testid="items-category-select"
+                  className="bg-white"
+                >
+                  <option value="all">All Categories ({allItems.length})</option>
+                  {CATEGORY_META.map((cat) => (
+                    <option key={cat.key} value={cat.key}>
+                      {cat.label} ({countsByCategory[cat.key]})
+                    </option>
+                  ))}
+                </Select>
+              </div>
+              {canManageItems ? (
                 <Button
                   onClick={openAddDrawer}
                   data-testid="open-add-item-drawer-btn"
@@ -295,40 +311,8 @@ export function ItemsPage(): React.ReactElement {
                   <Plus className="h-4 w-4" />
                   Add Item
                 </Button>
-              </div>
-            ) : null}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setCategoryFilter("all")}
-              data-testid="items-cat-tab-all"
-              className={cn(
-                "rounded-[4px] px-2.5 py-1 text-xs font-semibold transition-colors",
-                categoryFilter === "all"
-                  ? "bg-slate-900 text-white"
-                  : "border border-slate-200 bg-white text-slate-800 hover:bg-slate-100",
-              )}
-            >
-              All ({allItems.length})
-            </button>
-            {CATEGORY_META.map((cat) => (
-              <button
-                key={cat.key}
-                type="button"
-                onClick={() => setCategoryFilter(cat.key)}
-                data-testid={`items-cat-tab-${cat.key}`}
-                className={cn(
-                  "rounded-[4px] px-2.5 py-1 text-xs font-semibold transition-colors",
-                  categoryFilter === cat.key
-                    ? "bg-slate-900 text-white"
-                    : "border border-slate-200 bg-white text-slate-800 hover:bg-slate-100",
-                )}
-              >
-                {cat.label} ({countsByCategory[cat.key]})
-              </button>
-            ))}
+              ) : null}
+            </div>
           </div>
         </CardHeader>
 

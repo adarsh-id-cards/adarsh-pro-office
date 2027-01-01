@@ -226,7 +226,7 @@ function OrderRemarksCell({
   if (isEditing && editable) {
     return (
       <div
-        className="min-w-[7rem] max-w-[12rem] xl:max-w-[14rem]"
+        className="w-full min-w-[7rem]"
         onClick={(e) => e.stopPropagation()}
       >
         <textarea
@@ -269,7 +269,7 @@ function OrderRemarksCell({
     return (
       <div
         className={cn(
-          "min-w-[4.5rem] max-w-[8.5rem] xl:max-w-[9.5rem] 2xl:max-w-[13rem] whitespace-normal break-words text-xs leading-snug",
+          "w-full min-w-[4.5rem] whitespace-normal break-words text-xs leading-snug",
           onDarkSurface ? "text-white" : "text-slate-700",
         )}
       >
@@ -291,7 +291,7 @@ function OrderRemarksCell({
       data-testid={`remarks-btn-${order.order_number}`}
       title={trimmedNotes ? `${trimmedNotes} (click to edit)` : "Click to add remarks"}
       className={cn(
-        "group flex w-full min-w-[4.5rem] max-w-[8.5rem] xl:max-w-[9.5rem] 2xl:max-w-[13rem] items-start justify-between gap-1 rounded-[4px] border border-transparent px-1 py-1 text-left text-xs leading-snug transition-colors focus-visible:outline-none  ",
+        "group flex w-full min-w-[4.5rem] items-center justify-between gap-2 rounded-[4px] border border-transparent px-1.5 py-1 text-left text-xs leading-snug transition-colors focus-visible:outline-none",
         onDarkSurface
           ? cn(
               "hover:border-white/45 hover:bg-white/15",
@@ -308,7 +308,7 @@ function OrderRemarksCell({
       </span>
       <Pencil
         className={cn(
-          "mt-0.5 h-3 w-3 shrink-0 transition-opacity group-hover:opacity-100",
+          "h-3.5 w-3.5 shrink-0 transition-opacity group-hover:opacity-100",
           onDarkSurface
             ? "text-white/80 group-hover:text-white"
             : "text-slate-500 opacity-75 group-hover:text-blue-700",
