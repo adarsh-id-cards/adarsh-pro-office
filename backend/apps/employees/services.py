@@ -1071,7 +1071,7 @@ def build_work_conclusion(samples: list[ActivitySample]) -> dict[str, Any]:
     }
 
 
-AGENT_LATEST_VERSION = "1.6.3-etrk"
+AGENT_LATEST_VERSION = "1.6.4-etrk"
 _AGENT_META_CACHE: dict[str, Any] = {}
 
 

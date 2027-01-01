@@ -22,14 +22,15 @@ using Microsoft.Win32;
 [assembly: AssemblyProduct("Adarsh Pro Office")]
 [assembly: AssemblyCopyright("Copyright (c) 2026 Adarsh ID Cards")]
 [assembly: AssemblyTrademark("")]
-[assembly: AssemblyVersion("1.6.3.0")]
-[assembly: AssemblyFileVersion("1.6.3.0")]
+[assembly: AssemblyVersion("1.6.4.0")]
+[assembly: AssemblyFileVersion("1.6.4.0")]
 
 namespace AdarshEtrkAgent
 {
     /// <summary>
-    /// Adarsh Pro Office — Kumaran eTRK Silent Background Windows Agent v1.6.3.
+    /// Adarsh Pro Office — Kumaran eTRK Silent Background Windows Agent v1.6.4.
     /// - Pure .NET 4.0 CLR baseline (NO .NET 4.5+ DataContractJsonSerializer/Mutex.TryOpenExisting,
+    ///   NO .NET 4.6+ StringBuilder.AppendFormat(IFormatProvider, string, object),
     ///   NO .NET 10 LocateXStateFeature): runs cleanly on Windows 7 (x86/x64), 8, 10, and 11.
     /// - Built-in RFC-8259 JSON parser/serializer + WinHTTP TLS 1.2 P/Invoke fallback for Windows 7 SP1.
     /// - Standard office deployment: %LOCALAPPDATA%\AdarshEtrk, honest task naming (AdarshEtrkAgent),
@@ -38,7 +39,7 @@ namespace AdarshEtrkAgent
     /// </summary>
     internal static class Program
     {
-        private const string AgentVersion = "1.6.3-etrk";
+        private const string AgentVersion = "1.6.4-etrk";
         private const string MutexName = @"Local\AdarshProOfficeEtrkAgentSingleton";
         private const string RunRegistryPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
         private const string RunValueName = "AdarshEtrkAgent";
@@ -1909,7 +1910,7 @@ namespace AdarshEtrkAgent
                 else if (c == '\n') sb.Append("\\n");
                 else if (c == '\r') sb.Append("\\r");
                 else if (c == '\t') sb.Append("\\t");
-                else if (c < ' ') sb.AppendFormat(CultureInfo.InvariantCulture, "\\u{0:x4}", (int)c);
+                else if (c < ' ') sb.Append("\\u").Append(((int)c).ToString("x4", CultureInfo.InvariantCulture));
                 else sb.Append(c);
             }
             sb.Append('"');
