@@ -76,11 +76,11 @@ export function SidebarNav(): React.ReactElement {
               onClick={() => setMobileSidebarOpen(false)}
               title={isNarrow ? item.label : undefined}
               className={cn(
-                "group flex h-[34px] items-center rounded-[3px] border text-[13px] leading-[18px] font-medium transition-all duration-200 focus-visible:outline-none overflow-hidden",
+                "group flex h-[34px] items-center rounded-[3px] border text-[13px] leading-[18px] transition-all duration-200 focus-visible:outline-none overflow-hidden",
                 isNarrow ? "px-0 justify-center" : "px-[10px]",
                 active
                   ? "border-[#CBD5E1] bg-[#F1F5F9] font-medium text-[#0F172A]"
-                  : "border-transparent text-slate-800 hover:bg-[#E2E8F0]/70 hover:text-[#0F172A]",
+                  : "border-transparent font-normal text-slate-800 hover:bg-[#E2E8F0]/70 hover:text-[#0F172A]",
               )}
             >
               <span className="flex h-4 w-4 shrink-0 items-center justify-center">
