@@ -12,7 +12,6 @@ import {
   Building2,
   FileSpreadsheet,
   HardHat,
-  MonitorCheck,
   Package,
   Users,
 } from "lucide-react";
@@ -48,16 +47,6 @@ export const NAVIGATION_ITEMS: NavigationItem[] = [
     section: "OPERATIONS",
     description: "Labour directory and work assigned to labourers.",
     requiredPermission: "labour.view",
-  },
-  {
-    id: "employees",
-    label: "Employee",
-    path: "/employees",
-    matchPaths: ["/employees"],
-    icon: MonitorCheck,
-    section: "OPERATIONS",
-    description: "Employee activity tracking & productive hours via Kumaran eTRK agent.",
-    requiredPermission: "employees.view",
   },
   {
     id: "items",

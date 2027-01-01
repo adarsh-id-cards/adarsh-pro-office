@@ -110,7 +110,6 @@ const PERMISSION_CATEGORIES: Array<{
       { key: "can_manage_labour", label: "Labour Access" },
       { key: "can_manage_clients", label: "Manage Clients" },
       { key: "can_manage_items", label: "Manage Items Catalog" },
-      { key: "can_manage_employees", label: "Employee eTRK Tracking" },
     ],
   },
 ];
