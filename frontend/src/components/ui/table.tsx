@@ -112,7 +112,7 @@ export const TableCell = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <td
     ref={ref}
-    className={cn("border-r border-slate-200 last:border-r-0 px-2.5 py-1 align-middle text-[14.5px] font-normal leading-snug text-slate-800 xl:px-3", className)}
+    className={cn("border-r border-slate-200 last:border-r-0 px-2.5 py-1 align-middle text-[13px] font-normal leading-snug text-slate-800 xl:px-3", className)}
     {...props}
   />
 ));

@@ -148,11 +148,11 @@ export function SidebarNav(): React.ReactElement {
 
         {/* Primary Workflow Navigation */}
         <nav
-          className="flex-1 space-y-2.5 overflow-y-auto overflow-x-hidden px-2 py-2.5"
+          className="flex-1 space-y-2.5 overflow-y-auto overflow-x-hidden py-2.5"
           aria-label="Primary Sidebar Navigation"
         >
           {primarySections.map((section, idx) => (
-            <div key={section.title} className={idx > 0 ? "border-t border-[#CBD5E1] pt-2" : ""}>
+            <div key={section.title} className={idx > 0 ? "border-t border-[#CBD5E1] px-2 pt-2" : "px-2"}>
               {renderSectionItems(section.items, isNarrow)}
             </div>
           ))}
