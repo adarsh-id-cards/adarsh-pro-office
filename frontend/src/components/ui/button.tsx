@@ -9,7 +9,7 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          "bg-blue-700 text-white hover:bg-blue-800 disabled:border disabled:border-slate-300 disabled:bg-slate-200 disabled:text-slate-700",
+          "border border-[#c4161c] bg-[#e31e24] text-white hover:bg-[#c4161c] active:bg-[#a31217] disabled:border disabled:border-slate-300 disabled:bg-slate-200 disabled:text-slate-700",
         secondary:
           "border border-slate-200 bg-slate-100 text-slate-900 hover:bg-slate-200 disabled:border-slate-300 disabled:bg-slate-100 disabled:text-slate-600",
         outline:
