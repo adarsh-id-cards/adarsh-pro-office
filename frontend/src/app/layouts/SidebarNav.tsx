@@ -85,7 +85,7 @@ export function SidebarNav(): React.ReactElement {
                 isNarrow ? "max-w-0 opacity-0 ml-0" : "max-w-[132px] opacity-100 ml-2",
               )}
             >
-              <p className="truncate normal-case text-[15px] font-medium leading-tight tracking-[-0.015em] text-[#111827]">
+              <p className="truncate normal-case text-[15px] font-medium leading-[1.15] tracking-[-0.015em] text-[#111827]">
                 Adarsh Pro Office
               </p>
             </div>
