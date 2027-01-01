@@ -108,17 +108,7 @@ export function SidebarNav(): React.ReactElement {
           aria-label="Primary Sidebar Navigation"
         >
           {primarySections.map((section, idx) => (
-            <div key={section.title} className={idx > 0 ? "border-t border-[#CBD5E1] pt-2.5" : ""}>
-              <div
-                className={cn(
-                  "overflow-hidden transition-all duration-200",
-                  isNarrow ? "max-h-0 opacity-0 mb-0" : "max-h-6 opacity-100 mb-1",
-                )}
-              >
-                <p className="px-2.5 text-[11px] font-medium uppercase tracking-wider text-slate-600 whitespace-nowrap">
-                  {section.title === "TODAY" ? "Workspace" : "Operations"}
-                </p>
-              </div>
+            <div key={section.title} className={idx > 0 ? "border-t border-[#CBD5E1] pt-2" : ""}>
               {renderSectionItems(section.items, isNarrow)}
             </div>
           ))}
@@ -126,17 +116,7 @@ export function SidebarNav(): React.ReactElement {
 
         {/* Compact Secondary Navigation: Administration */}
         {adminSection ? (
-          <div className="shrink-0 border-t border-[#CBD5E1] bg-[#FFFFFF] px-2 py-2.5">
-            <div
-              className={cn(
-                "overflow-hidden transition-all duration-200",
-                isNarrow ? "max-h-0 opacity-0 mb-0" : "max-h-6 opacity-100 mb-1",
-              )}
-            >
-              <p className="px-2.5 text-[11px] font-medium uppercase tracking-wider text-slate-600 whitespace-nowrap">
-                Administration
-              </p>
-            </div>
+          <div className="shrink-0 border-t border-[#CBD5E1] bg-[#FFFFFF] px-2 py-2">
             {renderSectionItems(adminSection.items, isNarrow)}
           </div>
         ) : null}
