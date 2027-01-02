@@ -17,7 +17,8 @@ from .managers import UserManager
 
 
 class UserRole(models.TextChoices):
-    OWNER_ADMIN = "owner_admin", "Owner / Admin"
+    PRO_ADMIN = "pro_admin", "Pro Admin"
+    OWNER_ADMIN = "owner_admin", "Super Admin"
     OFFICE_WORKER = "office_worker", "Manager"
     LABOUR = "labour", "Labour"
 
