@@ -2,7 +2,7 @@ name: pro-office
 
 services:
   db:
-    image: postgres:17-alpine
+    image: postgres:16-alpine
     container_name: pro_office_db
     restart: unless-stopped
     environment:
@@ -11,9 +11,9 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me-strong-db-password}
       TZ: ${TZ:-Asia/Kolkata}
     ports:
-      - "${PRO_OFFICE_DB_PORT:-5434}:5432"
+      - "127.0.0.1:${PRO_OFFICE_DB_PORT:-5434}:5432"
     volumes:
-      - pro_office_postgres_data:/var/lib/postgresql/data
+      - pro_office_postgres16_data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-pro_office_user} -d ${POSTGRES_DB:-pro_office_db}"]
       interval: 5s
@@ -100,8 +100,8 @@ services:
       - pro_office_net
 
 volumes:
-  pro_office_postgres_data:
-    name: pro_office_postgres_data
+  pro_office_postgres16_data:
+    name: pro_office_postgres16_data
   pro_office_backend_static:
     name: pro_office_backend_static
   pro_office_backend_media:
