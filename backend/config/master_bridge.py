@@ -167,48 +167,98 @@ def master_summary_view(request):
     if not _check_bridge_key(request):
         return JsonResponse({"detail": "Unauthorized"}, status=401)
     try:
-        from django.db.models import Count
+        from django.db.models import Count, Sum
+        from django.db.models.functions import Coalesce
         from apps.orders.models import Order
+        from apps.orders.serializers import OrderListSerializer
+
+        qs = (
+            Order.objects.select_related("client", "original_order", "created_by")
+            .prefetch_related(
+                "items",
+                "items__lanyard_size_option",
+                "items__hook_option",
+                "items__holder_option",
+                "items__production_job",
+                "items__production_job__making_labourer",
+                "items__production_job__making_assignments",
+                "items__production_job__making_assignments__labourer",
+            )
+            .annotate(
+                item_count=Count("items", distinct=True),
+                total_ordered_quantity=Coalesce(Sum("items__ordered_quantity"), 0),
+                total_dispatched_quantity=Coalesce(Sum("items__dispatched_quantity"), 0),
+                total_nil_quantity=Coalesce(Sum("items__nil_quantity"), 0),
+                replacement_orders_count=Count("replacement_orders", distinct=True),
+            )
+            .order_by("-created_at")
+        )
 
         total = Order.objects.count()
         counts = {r["status"]: r["c"] for r in Order.objects.values("status").annotate(c=Count("id"))}
-        confirmed = counts.get("confirmed", 0)
-        partial = counts.get("partially_completed", 0)
         completed = counts.get("completed", 0)
-        pending_qs = Order.objects.select_related("client").order_by("-created_at")[:40]
-        order_rows = [
-            {
-                "id": str(o.id),
-                "order_number": str(getattr(o, "order_number", o.id)),
-                "client": getattr(o.client, "name", "") if getattr(o, "client_id", None) else "—",
-                "order_type": str(getattr(o, "order_type", "")).replace("_", " ").title() or "—",
-                "order_date": str(getattr(o, "order_date", "") or "—"),
-                "status": str(getattr(o, "status", "pending")).replace("_", " ").title(),
-            }
-            for o in pending_qs
-        ]
+        cancelled = counts.get("cancelled", 0)
+        active = max(0, total - completed - cancelled)
+
+        serialized = OrderListSerializer(qs[:60], many=True).data
+
+        # Compute In Office totals matching OrdersWorkflowCard.tsx
+        eligible_stages = {"ready_to_dispatch", "partial_dispatch", "completed"}
+        office_total = 0
+        office_id_cards = 0
+        office_lanyards = 0
+        for o in serialized:
+            for item in (o.get("items_summary") or []):
+                pj = item.get("production_job") or {}
+                stage_k = o.get("stage_key") or ""
+                if stage_k in eligible_stages or pj.get("is_ready_for_dispatch"):
+                    left = max(
+                        0,
+                        int(item.get("ordered_quantity") or 0)
+                        - int(item.get("dispatched_quantity") or 0)
+                        - int(item.get("nil_quantity") or 0),
+                    )
+                    office_total += left
+                    if item.get("category") == "id_card":
+                        office_id_cards += left
+                    elif item.get("category") == "lanyard":
+                        office_lanyards += left
+
         return JsonResponse({
             "layout": "pro_office",
-            "kpis": [
-                {"label": "Total Orders", "value": total, "tone": "dark", "icon": "package"},
-                {"label": "Confirmed", "value": confirmed, "tone": "amber", "icon": "clock"},
-                {"label": "In Progress", "value": partial, "tone": "blue", "icon": "layers"},
-                {"label": "Completed", "value": completed, "tone": "emerald", "icon": "check"},
+            "kpis": [],
+            "scope_totals": {
+                "all": total,
+                "active": active,
+                "completed": completed,
+                "cancelled": cancelled,
+            },
+            "office_totals": {
+                "total": office_total,
+                "id_cards": office_id_cards,
+                "lanyards": office_lanyards,
+            },
+            "orders": serialized,
+            "order_rows": [
+                {
+                    "id": str(o.get("id")),
+                    "order_number": str(o.get("order_number")),
+                    "client": str(o.get("client_name") or "—"),
+                    "order_type": str(o.get("order_type_label") or "—"),
+                    "order_date": str(o.get("order_date") or "—"),
+                    "status": str(o.get("stage_label") or o.get("status_label") or "—"),
+                }
+                for o in serialized
             ],
-            "order_rows": order_rows,
-            "section_title": "Recent Office Orders",
+            "section_title": "Orders",
             "items": [
                 {
-                    "id": r["id"],
-                    "title": f"{r['order_number']} — {r['client']}",
-                    "subtitle": f"{r['order_type']} • {r['order_date']}",
-                    "status": r["status"],
+                    "id": str(o.get("id")),
+                    "title": f"{o.get('order_number')} — {o.get('client_name') or '—'}",
+                    "subtitle": f"{o.get('stage_label') or o.get('status_label')} • Qty {o.get('total_ordered_quantity', 0)}",
+                    "status": str(o.get("status_label") or o.get("status") or ""),
                 }
-                for r in order_rows[:15]
-            ],
-            "status_breakdown": [
-                {"label": k.replace("_", " ").title(), "count": v}
-                for k, v in sorted(counts.items(), key=lambda x: -x[1])
+                for o in serialized[:15]
             ],
         })
     except Exception as exc:
