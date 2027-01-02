@@ -71,6 +71,7 @@ PERM_FIELDS = (
     "can_manage_labour",
     "can_manage_clients",
     "can_manage_items",
+    "can_manage_employees",
 )
 
 
