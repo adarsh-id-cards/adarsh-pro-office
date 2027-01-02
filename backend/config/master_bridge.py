@@ -55,7 +55,25 @@ def _verify_ticket(ticket: str) -> dict | None:
         jti = str(payload.get("jti") or "")
         if not jti or jti in _USED_JTIS:
             return None
+        import tempfile
+        jti_hash = hashlib.sha256(f"{APP_KEY}:{jti}".encode("utf-8")).hexdigest()
+        jti_dir = os.path.join(tempfile.gettempdir(), "adarsh_sso_jti")
+        os.makedirs(jti_dir, exist_ok=True)
+        marker = os.path.join(jti_dir, jti_hash)
+        try:
+            fd = os.open(marker, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            os.close(fd)
+        except FileExistsError:
+            return None
         _USED_JTIS.append(jti)
+        try:
+            cutoff = time.time() - 300
+            for fn in os.listdir(jti_dir):
+                fp = os.path.join(jti_dir, fn)
+                if os.path.getmtime(fp) < cutoff:
+                    os.unlink(fp)
+        except Exception:
+            pass
         return payload
     except Exception:
         return None
