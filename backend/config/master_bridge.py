@@ -152,6 +152,13 @@ def _upsert_user(data: dict):
     return user
 
 
+def _safe_next(raw, fallback="/"):
+    val = str(raw or "").strip()
+    if not val or not val.startswith("/") or val.startswith("//") or "\r" in val or "\n" in val:
+        return fallback
+    return val[:400]
+
+
 def sso_consume_view(request):
     payload = _verify_ticket(request.GET.get("ticket", ""))
     if not payload:
@@ -160,7 +167,7 @@ def sso_consume_view(request):
     if not user or not user.is_active:
         return HttpResponse("Account unavailable.", status=403)
     login(request, user, backend="django.contrib.auth.backends.ModelBackend")
-    return redirect("/")
+    return redirect(_safe_next(payload.get("next"), "/"))
 
 
 def master_summary_view(request):
@@ -287,4 +294,17 @@ def master_action_view(request):
         return JsonResponse({"detail": "Method not allowed"}, status=405)
     if not _check_bridge_key(request):
         return JsonResponse({"detail": "Unauthorized"}, status=401)
-    return JsonResponse({"ok": True, "detail": "No pending action required."})
+    try:
+        data = json.loads(request.body.decode("utf-8") or "{}")
+        action = str(data.get("action") or "").strip()
+        if action == "update_order_notes":
+            from apps.orders.models import Order
+            order = Order.objects.filter(id=data.get("target_id")).first()
+            if not order:
+                return JsonResponse({"detail": "Order not found"}, status=404)
+            order.notes = str(data.get("notes") or "").strip()
+            order.save(update_fields=["notes", "updated_at"])
+            return JsonResponse({"ok": True, "id": str(order.id), "notes": order.notes})
+        return JsonResponse({"detail": "Unsupported action"}, status=400)
+    except Exception as exc:
+        return JsonResponse({"detail": str(exc)}, status=400)
