@@ -76,6 +76,9 @@ PERM_FIELDS = (
 
 def _upsert_user(data: dict):
     email = str(data.get("email") or "").strip().lower()
+    old_email = str(data.get("old_email") or email).strip().lower()
+    req_username = str(data.get("username") or "").strip()
+    old_username = str(data.get("old_username") or req_username).strip()
     if not email:
         return None
     role_tier = str(data.get("role") or "MANAGER").upper()
@@ -86,7 +89,12 @@ def _upsert_user(data: dict):
     target_role = "owner_admin" if role_tier in ("PRO_ADMIN", "SUPER_ADMIN") else "office_worker"
     perms = set(data.get("permissions") or [])
 
-    user = User.objects.filter(email__iexact=email).first()
+    user = (
+        User.objects.filter(email__iexact=old_email).first()
+        or (User.objects.filter(username__iexact=old_username).first() if old_username and hasattr(User, "username") else None)
+        or User.objects.filter(email__iexact=email).first()
+        or (User.objects.filter(username__iexact=req_username).first() if req_username and hasattr(User, "username") else None)
+    )
     if not user:
         kwargs = {
             "email": email,
@@ -94,10 +102,16 @@ def _upsert_user(data: dict):
             "role": target_role,
             "is_active": is_active,
         }
+        if hasattr(User, "username") and req_username:
+            kwargs["username"] = req_username
         if hasattr(User, "full_name"):
             kwargs["full_name"] = full_name
         user = User.objects.create_user(**kwargs)
     else:
+        if email and (user.email or "").lower() != email and not User.objects.filter(email__iexact=email).exclude(pk=user.pk).exists():
+            user.email = email
+        if hasattr(user, "username") and req_username and user.username != req_username and not User.objects.filter(username__iexact=req_username).exclude(pk=user.pk).exists():
+            user.username = req_username
         user.role = target_role
         user.is_active = is_active
         if hasattr(user, "full_name") and full_name:
