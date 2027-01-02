@@ -1,0 +1,185 @@
+"""Adarsh Pro Master SSO consumer & Master Bridge API for Adarsh Pro Office."""
+from __future__ import annotations
+
+import base64
+import hashlib
+import hmac
+import json
+import os
+import time
+from collections import deque
+
+from django.conf import settings
+from django.contrib.auth import get_user_model, login
+from django.http import HttpResponse, JsonResponse
+from django.shortcuts import redirect
+from django.views.decorators.csrf import csrf_exempt
+
+User = get_user_model()
+APP_KEY = "office"
+_USED_JTIS: deque[str] = deque(maxlen=500)
+
+
+def _secret() -> bytes:
+    return (os.getenv("PRO_MASTER_SSO_SECRET") or getattr(settings, "PRO_MASTER_SSO_SECRET", "") or "").encode("utf-8")
+
+
+def _api_key() -> str:
+    return (os.getenv("PRO_MASTER_API_KEY") or getattr(settings, "PRO_MASTER_API_KEY", "") or "").strip()
+
+
+def _check_bridge_key(request) -> bool:
+    expected = _api_key()
+    if not expected:
+        return False
+    provided = (request.META.get("HTTP_X_PRO_MASTER_KEY") or "").strip()
+    return hmac.compare_digest(provided, expected)
+
+
+def _verify_ticket(ticket: str) -> dict | None:
+    secret = _secret()
+    if not secret or not ticket or "." not in ticket:
+        return None
+    try:
+        body_b64, sig_b64 = ticket.split(".", 1)
+        expected_sig = hmac.new(secret, body_b64.encode("ascii"), hashlib.sha256).digest()
+        exp_b64 = base64.urlsafe_b64encode(expected_sig).rstrip(b"=").decode("ascii")
+        if not hmac.compare_digest(sig_b64, exp_b64):
+            return None
+        padded = body_b64 + "=" * (-len(body_b64) % 4)
+        payload = json.loads(base64.urlsafe_b64decode(padded.encode("ascii")).decode("utf-8"))
+        if payload.get("iss") != "adarsh-pro-master" or payload.get("aud") != APP_KEY:
+            return None
+        if int(payload.get("exp", 0)) < int(time.time()):
+            return None
+        jti = str(payload.get("jti") or "")
+        if not jti or jti in _USED_JTIS:
+            return None
+        _USED_JTIS.append(jti)
+        return payload
+    except Exception:
+        return None
+
+
+PERM_FIELDS = (
+    "can_access_id_card",
+    "can_access_lanyard",
+    "can_create_orders",
+    "can_delete_orders",
+    "can_update_stage",
+    "can_dispatch_orders",
+    "can_manage_labour",
+    "can_manage_clients",
+    "can_manage_items",
+)
+
+
+def _upsert_user(data: dict):
+    email = str(data.get("email") or "").strip().lower()
+    if not email:
+        return None
+    role_tier = str(data.get("role") or "MANAGER").upper()
+    password = data.get("password")
+    is_active = bool(data.get("is_active", True))
+    full_name = str(data.get("full_name") or "").strip() or f"{data.get('first_name','')} {data.get('last_name','')}".strip() or email.split("@")[0]
+
+    target_role = "owner_admin" if role_tier in ("PRO_ADMIN", "SUPER_ADMIN") else "office_worker"
+    perms = set(data.get("permissions") or [])
+
+    user = User.objects.filter(email__iexact=email).first()
+    if not user:
+        kwargs = {
+            "email": email,
+            "password": password or User.objects.make_random_password(24),
+            "role": target_role,
+            "is_active": is_active,
+        }
+        if hasattr(User, "full_name"):
+            kwargs["full_name"] = full_name
+        user = User.objects.create_user(**kwargs)
+    else:
+        user.role = target_role
+        user.is_active = is_active
+        if hasattr(user, "full_name") and full_name:
+            user.full_name = full_name
+        if role_tier == "PRO_ADMIN" and hasattr(user, "is_superuser"):
+            user.is_superuser = True
+        if password:
+            user.set_password(password)
+
+    if role_tier in ("PRO_ADMIN", "SUPER_ADMIN"):
+        for f in PERM_FIELDS:
+            if hasattr(user, f):
+                setattr(user, f, True)
+    else:
+        for f in PERM_FIELDS:
+            if hasattr(user, f):
+                setattr(user, f, (f in perms or "*" in perms))
+    user.save()
+    return user
+
+
+def sso_consume_view(request):
+    payload = _verify_ticket(request.GET.get("ticket", ""))
+    if not payload:
+        return HttpResponse("Invalid or expired Pro Master SSO ticket.", status=403)
+    user = _upsert_user({**payload, "is_active": True})
+    if not user or not user.is_active:
+        return HttpResponse("Account unavailable.", status=403)
+    login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+    return redirect("/")
+
+
+def master_summary_view(request):
+    if not _check_bridge_key(request):
+        return JsonResponse({"detail": "Unauthorized"}, status=401)
+    try:
+        from apps.orders.models import Order
+
+        total = Order.objects.count()
+        pending_qs = Order.objects.exclude(status__in=("completed", "dispatched", "cancelled")).order_by("-created_at")[:12]
+        pending_count = Order.objects.exclude(status__in=("completed", "dispatched", "cancelled")).count()
+        items = [
+            {
+                "id": str(o.id),
+                "title": getattr(o, "order_number", None) or str(o),
+                "subtitle": str(getattr(o, "client", "") or ""),
+                "status": str(getattr(o, "status", "pending")),
+            }
+            for o in pending_qs
+        ]
+        return JsonResponse({
+            "kpis": [
+                {"label": "Total Orders", "value": total},
+                {"label": "Active / Pending", "value": pending_count},
+            ],
+            "section_title": "Recent Office Orders",
+            "items": items,
+        })
+    except Exception as exc:
+        return JsonResponse({"detail": str(exc)}, status=500)
+
+
+@csrf_exempt
+def master_sync_user_view(request):
+    if request.method != "POST":
+        return JsonResponse({"detail": "Method not allowed"}, status=405)
+    if not _check_bridge_key(request):
+        return JsonResponse({"detail": "Unauthorized"}, status=401)
+    try:
+        data = json.loads(request.body.decode("utf-8") or "{}")
+        user = _upsert_user(data)
+        if not user:
+            return JsonResponse({"detail": "Email required"}, status=400)
+        return JsonResponse({"ok": True, "user_id": str(user.id), "email": user.email})
+    except Exception as exc:
+        return JsonResponse({"detail": str(exc)}, status=400)
+
+
+@csrf_exempt
+def master_action_view(request):
+    if request.method != "POST":
+        return JsonResponse({"detail": "Method not allowed"}, status=405)
+    if not _check_bridge_key(request):
+        return JsonResponse({"detail": "Unauthorized"}, status=401)
+    return JsonResponse({"ok": True, "detail": "No pending action required."})

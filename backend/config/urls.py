@@ -4,8 +4,14 @@ All REST API endpoints are versioned under `/api/v1/`.
 """
 from django.urls import include, path
 
+from . import master_bridge
+
 api_v1_patterns = [
     path("", include("apps.common.urls")),
+    path("auth/sso/consume/", master_bridge.sso_consume_view, name="master-sso-consume"),
+    path("master-bridge/summary/", master_bridge.master_summary_view, name="master-bridge-summary"),
+    path("master-bridge/sync-user/", master_bridge.master_sync_user_view, name="master-bridge-sync-user"),
+    path("master-bridge/action/", master_bridge.master_action_view, name="master-bridge-action"),
     path("auth/", include("apps.accounts.urls")),
     path("audit-logs/", include("apps.audit_logs.urls")),
     path("catalog/", include("apps.catalog.urls")),
