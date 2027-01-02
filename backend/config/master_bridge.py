@@ -175,25 +175,37 @@ def master_summary_view(request):
         confirmed = counts.get("confirmed", 0)
         partial = counts.get("partially_completed", 0)
         completed = counts.get("completed", 0)
-        pending_qs = Order.objects.select_related("client").order_by("-created_at")[:15]
-        items = [
+        pending_qs = Order.objects.select_related("client").order_by("-created_at")[:40]
+        order_rows = [
             {
                 "id": str(o.id),
-                "title": f"{getattr(o, 'order_number', o.id)} — {getattr(o.client, 'name', '') if getattr(o, 'client_id', None) else 'Client'}",
-                "subtitle": " • ".join(filter(None, [str(getattr(o, "order_type", "")).replace("_", " ").title(), str(getattr(o, "order_date", "") or "")])),
+                "order_number": str(getattr(o, "order_number", o.id)),
+                "client": getattr(o.client, "name", "") if getattr(o, "client_id", None) else "—",
+                "order_type": str(getattr(o, "order_type", "")).replace("_", " ").title() or "—",
+                "order_date": str(getattr(o, "order_date", "") or "—"),
                 "status": str(getattr(o, "status", "pending")).replace("_", " ").title(),
             }
             for o in pending_qs
         ]
         return JsonResponse({
+            "layout": "pro_office",
             "kpis": [
-                {"label": "Total Orders", "value": total},
-                {"label": "Confirmed", "value": confirmed},
-                {"label": "In Progress", "value": partial},
-                {"label": "Completed", "value": completed},
+                {"label": "Total Orders", "value": total, "tone": "dark", "icon": "package"},
+                {"label": "Confirmed", "value": confirmed, "tone": "amber", "icon": "clock"},
+                {"label": "In Progress", "value": partial, "tone": "blue", "icon": "layers"},
+                {"label": "Completed", "value": completed, "tone": "emerald", "icon": "check"},
             ],
+            "order_rows": order_rows,
             "section_title": "Recent Office Orders",
-            "items": items,
+            "items": [
+                {
+                    "id": r["id"],
+                    "title": f"{r['order_number']} — {r['client']}",
+                    "subtitle": f"{r['order_type']} • {r['order_date']}",
+                    "status": r["status"],
+                }
+                for r in order_rows[:15]
+            ],
             "status_breakdown": [
                 {"label": k.replace("_", " ").title(), "count": v}
                 for k, v in sorted(counts.items(), key=lambda x: -x[1])
