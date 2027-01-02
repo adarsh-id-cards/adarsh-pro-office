@@ -167,27 +167,37 @@ def master_summary_view(request):
     if not _check_bridge_key(request):
         return JsonResponse({"detail": "Unauthorized"}, status=401)
     try:
+        from django.db.models import Count
         from apps.orders.models import Order
 
         total = Order.objects.count()
-        pending_qs = Order.objects.exclude(status__in=("completed", "dispatched", "cancelled")).order_by("-created_at")[:12]
-        pending_count = Order.objects.exclude(status__in=("completed", "dispatched", "cancelled")).count()
+        counts = {r["status"]: r["c"] for r in Order.objects.values("status").annotate(c=Count("id"))}
+        confirmed = counts.get("confirmed", 0)
+        partial = counts.get("partially_completed", 0)
+        completed = counts.get("completed", 0)
+        pending_qs = Order.objects.select_related("client").order_by("-created_at")[:15]
         items = [
             {
                 "id": str(o.id),
-                "title": getattr(o, "order_number", None) or str(o),
-                "subtitle": str(getattr(o, "client", "") or ""),
-                "status": str(getattr(o, "status", "pending")),
+                "title": f"{getattr(o, 'order_number', o.id)} — {getattr(o.client, 'name', '') if getattr(o, 'client_id', None) else 'Client'}",
+                "subtitle": " • ".join(filter(None, [str(getattr(o, "order_type", "")).replace("_", " ").title(), str(getattr(o, "order_date", "") or "")])),
+                "status": str(getattr(o, "status", "pending")).replace("_", " ").title(),
             }
             for o in pending_qs
         ]
         return JsonResponse({
             "kpis": [
                 {"label": "Total Orders", "value": total},
-                {"label": "Active / Pending", "value": pending_count},
+                {"label": "Confirmed", "value": confirmed},
+                {"label": "In Progress", "value": partial},
+                {"label": "Completed", "value": completed},
             ],
             "section_title": "Recent Office Orders",
             "items": items,
+            "status_breakdown": [
+                {"label": k.replace("_", " ").title(), "count": v}
+                for k, v in sorted(counts.items(), key=lambda x: -x[1])
+            ],
         })
     except Exception as exc:
         return JsonResponse({"detail": str(exc)}, status=500)
